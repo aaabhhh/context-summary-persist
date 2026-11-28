@@ -1,0 +1,74 @@
+{
+  "schema_version": 2,
+  "required_capabilities": [
+    "custom_pages"
+  ],
+  "pages": [
+    {
+      "id": "summaries",
+      "title": "上下文摘要管理",
+      "description": "预览已保存的上下文状态摘要与历史快照，支持编辑保存并直接覆盖当前注入摘要",
+      "icon": "database",
+      "mode": "custom",
+      "entry": "webui/index.html",
+      "layout": "viewport",
+      "queries": {
+        "state": {
+          "api": "summary_state"
+        }
+      },
+      "actions": {
+        "select": {
+          "api": "summary_select",
+          "parameters": {
+            "session_id": {
+              "type": "string",
+              "required": true,
+              "max_length": 128
+            },
+            "content_hash": {
+              "type": "string",
+              "required": true,
+              "max_length": 128
+            }
+          }
+        },
+        "save_edit": {
+          "api": "summary_save_edit",
+          "parameters": {
+            "session_id": {
+              "type": "string",
+              "required": true,
+              "max_length": 128
+            },
+            "content": {
+              "type": "string",
+              "required": true,
+              "max_length": 32000
+            }
+          }
+        },
+        "cancel_override": {
+          "api": "summary_cancel_override",
+          "parameters": {
+            "session_id": {
+              "type": "string",
+              "required": true,
+              "max_length": 128
+            }
+          }
+        },
+        "clear": {
+          "api": "summary_clear",
+          "parameters": {
+            "session_id": {
+              "type": "string",
+              "required": true,
+              "max_length": 128
+            }
+          }
+        }
+      }
+    }
+  ]
+}

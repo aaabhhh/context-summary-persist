@@ -1,0 +1,725 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>上下文摘要管理</title>
+    <style>
+      :root {
+        --bg: var(--maibot-background, #0f1117);
+        --surface: var(--maibot-surface, #171a23);
+        --soft: var(--maibot-soft, #1f2430);
+        --fg: var(--maibot-foreground, #e8ecf4);
+        --muted: var(--maibot-muted, #8e97ab);
+        --border: var(--maibot-border, #2b3142);
+        --primary: var(--maibot-primary, #5b8cff);
+        --danger: #e55353;
+        --ok: #3fb950;
+        --warn: #d29922;
+        --radius: 10px;
+        --font: var(--maibot-font-body, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif);
+        --mono: var(--maibot-font-mono, "Cascadia Code", Consolas, monospace);
+      }
+
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: var(--font);
+        font-size: 14px;
+        line-height: 1.5;
+      }
+
+      .app {
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        padding: 16px;
+        gap: 12px;
+      }
+
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 12px 16px;
+      }
+
+      .title-group h1 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .title-group .sub {
+        color: var(--muted);
+        font-size: 12px;
+        margin-top: 2px;
+      }
+
+      .topbar-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .main {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: 280px 1fr;
+        gap: 12px;
+      }
+
+      @media (max-width: 820px) {
+        .main { grid-template-columns: 1fr; }
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        overflow: hidden;
+      }
+
+      .card-header {
+        padding: 11px 14px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-weight: 600;
+        font-size: 13px;
+      }
+
+      .session-list {
+        flex: 1;
+        overflow-y: auto;
+        padding: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .session-item {
+        border: 1px solid var(--border);
+        background: var(--soft);
+        border-radius: 8px;
+        padding: 10px;
+        cursor: pointer;
+        transition: border-color 0.15s ease, background 0.15s ease;
+        text-align: left;
+        color: inherit;
+        width: 100%;
+      }
+      .session-item:hover { border-color: var(--primary); }
+      .session-item.active {
+        border-color: var(--primary);
+        box-shadow: inset 0 0 0 1px var(--primary);
+      }
+
+      .session-name {
+        font-weight: 600;
+        font-size: 13px;
+        word-break: break-all;
+      }
+      .session-meta {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-top: 6px;
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 1px 7px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 500;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--muted);
+      }
+      .badge.ok { color: var(--ok); border-color: rgba(63, 185, 80, 0.45); }
+      .badge.warn { color: var(--warn); border-color: rgba(210, 153, 34, 0.45); }
+      .badge.primary { color: var(--primary); border-color: rgba(91, 140, 255, 0.5); }
+      .badge.danger { color: var(--danger); border-color: rgba(229, 83, 83, 0.5); }
+
+      .detail-body {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .detail-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .meta-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .btn-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      button.btn {
+        appearance: none;
+        border: 1px solid var(--border);
+        background: var(--soft);
+        color: var(--fg);
+        border-radius: 7px;
+        padding: 6px 12px;
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: opacity 0.15s ease, border-color 0.15s ease;
+      }
+      button.btn:hover:not(:disabled) { border-color: var(--primary); }
+      button.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+      button.btn.primary {
+        background: var(--primary);
+        border-color: var(--primary);
+        color: #fff;
+      }
+      button.btn.danger {
+        color: var(--danger);
+        border-color: rgba(229, 83, 83, 0.5);
+      }
+
+      .editor-box {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .editor-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 12px;
+        color: var(--muted);
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      textarea.summary-editor {
+        width: 100%;
+        min-height: 290px;
+        resize: vertical;
+        background: var(--bg);
+        color: var(--fg);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px;
+        font-family: var(--font);
+        font-size: 13px;
+        line-height: 1.65;
+        outline: none;
+      }
+      textarea.summary-editor:focus { border-color: var(--primary); }
+
+      .history-section h3 {
+        margin: 0 0 8px 0;
+        font-size: 13px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .snapshot-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .snapshot-card {
+        border: 1px solid var(--border);
+        background: var(--soft);
+        border-radius: 8px;
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .snapshot-card.viewing { border-color: var(--primary); }
+      .snapshot-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+        font-size: 12px;
+      }
+      .snapshot-preview {
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.5;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+
+      .empty {
+        padding: 36px 20px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .toast {
+        position: fixed;
+        right: 18px;
+        bottom: 18px;
+        background: var(--soft);
+        border: 1px solid var(--primary);
+        color: var(--fg);
+        padding: 9px 14px;
+        border-radius: 8px;
+        font-size: 12px;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(6px);
+        transition: opacity 0.2s ease, transform 0.2s ease;
+        z-index: 100;
+      }
+      .toast.show { opacity: 1; transform: translateY(0); }
+      .toast.error { border-color: var(--danger); color: #ffb4b4; }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <div class="topbar">
+        <div class="title-group">
+          <h1>上下文状态摘要管理</h1>
+          <div class="sub" id="subtitle">加载中…</div>
+        </div>
+        <div class="topbar-actions">
+          <span class="badge" id="switch-badge">-</span>
+          <button class="btn" id="btn-refresh">刷新列表</button>
+        </div>
+      </div>
+
+      <div class="main">
+        <div class="card">
+          <div class="card-header">
+            <span>已保存会话</span>
+            <span class="badge" id="session-count">0</span>
+          </div>
+          <div class="session-list" id="session-list">
+            <div class="empty">正在读取已保存的摘要…</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span id="detail-title">摘要预览与编辑</span>
+            <span class="badge" id="viewing-badge">未选择</span>
+          </div>
+          <div class="detail-body" id="detail-body">
+            <div class="empty">请在左侧选择一个会话查看或替换上下文状态摘要。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+      const MAX_SUMMARY_LENGTH = 32000;
+      const state = {
+        data: null,
+        selectedSessionId: "",
+        viewingHash: "",
+        baseContent: "",
+        draftContent: "",
+        dirty: false,
+        busy: false,
+        confirmClear: false,
+      };
+
+      const $ = (id) => document.getElementById(id);
+      let toastTimer = null;
+
+      function escapeHtml(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function showToast(msg, isError = false) {
+        const el = $("toast");
+        el.textContent = msg;
+        el.className = "toast show" + (isError ? " error" : "");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { el.className = "toast"; }, 3000);
+      }
+
+      function currentSession() {
+        const sessions = state.data?.sessions || [];
+        return sessions.find((s) => s.session_id === state.selectedSessionId) || null;
+      }
+
+      function syncDraftToSession(session) {
+        if (!session) {
+          state.viewingHash = "";
+          state.baseContent = "";
+          state.draftContent = "";
+          state.dirty = false;
+          state.confirmClear = false;
+          return;
+        }
+        state.viewingHash = session.content_hash;
+        state.baseContent = session.content;
+        state.draftContent = session.content;
+        state.dirty = false;
+        state.confirmClear = false;
+      }
+
+      function setRefreshButtonBusy(busy) {
+        const btn = $("btn-refresh");
+        if (!btn) return;
+        btn.disabled = busy;
+        btn.textContent = busy ? "刷新中…" : "刷新列表";
+      }
+
+      async function loadState(preserveSelection = true) {
+        if (state.busy) return;
+        state.busy = true;
+        setRefreshButtonBusy(true);
+        try {
+          const result = await maibot.query("state");
+          state.data = result;
+          const sessions = result.sessions || [];
+          if (!preserveSelection || !sessions.some((s) => s.session_id === state.selectedSessionId)) {
+            state.selectedSessionId = sessions[0]?.session_id || "";
+          }
+          syncDraftToSession(currentSession());
+        } catch (err) {
+          showToast("读取摘要失败：" + (err?.message || err), true);
+          $("session-list").innerHTML = `<div class="empty">读取失败：${escapeHtml(err?.message || err)}</div>`;
+        } finally {
+          state.busy = false;
+          setRefreshButtonBusy(false);
+          if (state.data) render();
+        }
+      }
+
+      async function runAction(actionName, params, okMsg) {
+        if (state.busy) return;
+        state.busy = true;
+        setRefreshButtonBusy(true);
+        render();
+        try {
+          const result = await maibot.action(actionName, params);
+          state.data = result;
+          const sessions = result.sessions || [];
+          if (!sessions.some((s) => s.session_id === state.selectedSessionId)) {
+            state.selectedSessionId = sessions[0]?.session_id || "";
+          }
+          syncDraftToSession(currentSession());
+          showToast(okMsg);
+        } catch (err) {
+          showToast("操作失败：" + (err?.message || err), true);
+        } finally {
+          state.busy = false;
+          setRefreshButtonBusy(false);
+          render();
+        }
+      }
+
+      function render() {
+        const data = state.data;
+        if (!data) return;
+        const sw = data.switches || {};
+        $("subtitle").textContent = data.plugin_enabled
+          ? "预览已落盘的摘要与历史快照；编辑保存或选用历史快照后，将直接覆盖下一轮发给模型的上下文摘要。"
+          : "插件总开关当前已关闭，请在插件配置页开启后使用。";
+        $("switch-badge").textContent = `自动保存:${sw.enable_auto_save ? "开" : "关"} · 自动恢复:${sw.enable_auto_restore ? "开" : "关"} · 过期:${sw.enable_expiration ? sw.expire_hours + "h" : "关"}`;
+
+        const sessions = data.sessions || [];
+        $("session-count").textContent = String(sessions.length);
+
+        if (!sessions.length) {
+          $("session-list").innerHTML = `<div class="empty">暂无已保存的上下文摘要。<br/>等宿主触发压缩并产生摘要后会自动出现在这里。</div>`;
+          $("detail-title").textContent = "摘要预览与编辑";
+          $("viewing-badge").textContent = "无记录";
+          $("detail-body").innerHTML = `<div class="empty">当前没有可预览的摘要记录。</div>`;
+          return;
+        }
+
+        $("session-list").innerHTML = sessions
+          .map((s) => {
+            const active = s.session_id === state.selectedSessionId ? " active" : "";
+            const typeText = s.chat_type === "group" ? "群聊" : s.chat_type === "private" ? "私聊" : "会话";
+            const statusHtml = s.override_active
+              ? `<span class="badge primary">覆盖注入中</span>`
+              : s.expired
+                ? `<span class="badge warn">已过期</span>`
+                : `<span class="badge ok">有效</span>`;
+            return `
+              <button class="session-item${active}" data-select-session="${escapeHtml(s.session_id)}">
+                <div class="session-name">${escapeHtml(s.display_name)}</div>
+                <div class="session-meta">
+                  <span class="badge">${typeText}</span>
+                  ${statusHtml}
+                  <span>${escapeHtml(s.saved_at_text)}</span>
+                  <span>历史 ${s.history.length} 份</span>
+                </div>
+              </button>
+            `;
+          })
+          .join("");
+
+        const session = currentSession();
+        if (!session) return;
+
+        $("detail-title").textContent = `${session.display_name}（${session.session_id.slice(0, 12)}…）`;
+        const viewingCurrent = state.viewingHash === session.content_hash;
+        $("viewing-badge").textContent = state.dirty
+          ? "有未保存编辑"
+          : viewingCurrent
+            ? (session.override_active ? "当前生效（手动覆盖）" : "当前生效")
+            : "正在预览历史快照";
+
+        const statusBadge = session.override_active
+          ? `<span class="badge primary">手动覆盖注入中（下一轮直接生效）</span>`
+          : session.expired
+            ? `<span class="badge warn">已超过 ${sw.expire_hours} 小时有效期</span>`
+            : `<span class="badge ok">自动保存 · 重启可恢复</span>`;
+
+        const snapshots = [
+          {
+            isCurrent: true,
+            content: session.content,
+            content_hash: session.content_hash,
+            saved_at_text: session.saved_at_text,
+            age_text: session.age_text,
+            char_count: session.char_count,
+            preview: session.preview,
+          },
+          ...session.history.map((h) => ({ ...h, isCurrent: false })),
+        ];
+
+        const snapshotCards = snapshots
+          .map((snap, idx) => {
+            const isViewing = snap.content_hash === state.viewingHash && !state.dirty;
+            const title = snap.isCurrent
+              ? (session.override_active ? "当前生效摘要（手动覆盖）" : "当前生效摘要")
+              : `历史快照 #${idx}`;
+            const isActiveOverride = snap.isCurrent && session.override_active;
+            return `
+              <div class="snapshot-card${isViewing ? " viewing" : ""}">
+                <div class="snapshot-top">
+                  <div>
+                    <strong>${title}</strong>
+                    <span class="badge" style="margin-left:6px;">${escapeHtml(snap.saved_at_text)}（${escapeHtml(snap.age_text)}前）</span>
+                    <span class="badge">${snap.char_count} 字</span>
+                  </div>
+                  <div class="btn-row">
+                    <button class="btn" data-preview-hash="${escapeHtml(snap.content_hash)}" ${state.busy ? "disabled" : ""}>预览/载入编辑</button>
+                    <button class="btn primary" data-apply-hash="${escapeHtml(snap.content_hash)}" ${state.busy || isActiveOverride ? "disabled" : ""}>
+                      ${isActiveOverride ? "已是当前覆盖" : "选此摘要覆盖注入"}
+                    </button>
+                  </div>
+                </div>
+                <div class="snapshot-preview">${escapeHtml(snap.preview)}</div>
+              </div>
+            `;
+          })
+          .join("");
+
+        $("detail-body").innerHTML = `
+          <div class="detail-meta">
+            <div class="meta-left">
+              ${statusBadge}
+              <span>最后保存：${escapeHtml(session.saved_at_text)}（${escapeHtml(session.age_text)}前）</span>
+              <span>当前 ${session.char_count} 字</span>
+            </div>
+            <div class="btn-row">
+              ${
+                session.override_active
+                  ? `<button class="btn" id="btn-cancel-override" ${state.busy ? "disabled" : ""}>恢复跟随宿主</button>`
+                  : ""
+              }
+              <button class="btn danger" id="btn-clear" ${state.busy ? "disabled" : ""}>
+                ${state.confirmClear ? "再次点击确认清空" : "清空该会话摘要"}
+              </button>
+            </div>
+          </div>
+
+          <div class="editor-box">
+            <div class="editor-bar">
+              <span>可直接查看或编辑摘要正文；点击右侧按钮保存后，将立即直接覆盖当前上下文摘要：</span>
+              <div class="btn-row">
+                <span id="editor-count">${state.draftContent.length} 字</span>
+                <button class="btn" id="btn-reset-draft" ${!state.dirty || state.busy ? "disabled" : ""}>还原未保存修改</button>
+                <button class="btn primary" id="btn-save-edit" ${state.busy || !state.draftContent.trim() ? "disabled" : ""}>保存编辑并覆盖当前摘要</button>
+              </div>
+            </div>
+            <textarea class="summary-editor" id="summary-editor" maxlength="32000" spellcheck="false" ${state.busy ? "disabled" : ""}></textarea>
+          </div>
+
+          <div class="history-section">
+            <h3>
+              <span>当前与历史快照</span>
+              <span class="badge">${snapshots.length} 份</span>
+            </h3>
+            <div class="snapshot-list">${snapshotCards}</div>
+          </div>
+        `;
+
+        bindDetailEvents(session, snapshots);
+      }
+
+      function bindDetailEvents(session, snapshots) {
+        const editor = $("summary-editor");
+        if (editor) {
+          editor.value = state.draftContent;
+          editor.addEventListener("input", () => {
+            state.draftContent = editor.value;
+            state.dirty = editor.value !== state.baseContent;
+            state.confirmClear = false;
+            $("editor-count").textContent = `${editor.value.length} 字`;
+            const viewingCurrent = state.viewingHash === session.content_hash;
+            $("viewing-badge").textContent = state.dirty
+              ? "有未保存编辑"
+              : viewingCurrent
+                ? (session.override_active ? "当前生效（手动覆盖）" : "当前生效")
+                : "正在预览历史快照";
+            const resetBtn = $("btn-reset-draft");
+            if (resetBtn) resetBtn.disabled = !state.dirty || state.busy;
+            const saveBtn = $("btn-save-edit");
+            if (saveBtn) saveBtn.disabled = state.busy || !editor.value.trim();
+          });
+        }
+
+        const resetBtn = $("btn-reset-draft");
+        if (resetBtn) {
+          resetBtn.addEventListener("click", () => {
+            state.draftContent = state.baseContent;
+            state.dirty = false;
+            state.confirmClear = false;
+            render();
+          });
+        }
+
+        const saveBtn = $("btn-save-edit");
+        if (saveBtn) {
+          saveBtn.addEventListener("click", () => {
+            if (!state.draftContent.trim()) {
+              showToast("摘要内容不能为空", true);
+              return;
+            }
+            if (state.draftContent.length > MAX_SUMMARY_LENGTH) {
+              showToast(`摘要长度不能超过 ${MAX_SUMMARY_LENGTH} 字`, true);
+              return;
+            }
+            runAction(
+              "save_edit",
+              { session_id: session.session_id, content: state.draftContent },
+              "已保存编辑并覆盖当前上下文摘要，下一轮对话立即生效",
+            );
+          });
+        }
+
+        const cancelBtn = $("btn-cancel-override");
+        if (cancelBtn) {
+          cancelBtn.addEventListener("click", () => {
+            runAction(
+              "cancel_override",
+              { session_id: session.session_id },
+              "已取消强制覆盖，将恢复跟随宿主自动保存",
+            );
+          });
+        }
+
+        const clearBtn = $("btn-clear");
+        if (clearBtn) {
+          clearBtn.addEventListener("click", () => {
+            if (!state.confirmClear) {
+              state.confirmClear = true;
+              render();
+              return;
+            }
+            runAction(
+              "clear",
+              { session_id: session.session_id },
+              "已清空该会话的持久化摘要与历史快照",
+            );
+          });
+        }
+
+        document.querySelectorAll("[data-preview-hash]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const hash = btn.getAttribute("data-preview-hash");
+            const snap = snapshots.find((item) => item.content_hash === hash);
+            if (!snap) return;
+            state.viewingHash = snap.content_hash;
+            state.baseContent = snap.content;
+            state.draftContent = snap.content;
+            state.dirty = false;
+            state.confirmClear = false;
+            render();
+          });
+        });
+
+        document.querySelectorAll("[data-apply-hash]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const hash = btn.getAttribute("data-apply-hash");
+            runAction(
+              "select",
+              { session_id: session.session_id, content_hash: hash },
+              "已选中该摘要直接覆盖当前上下文，下一轮对话立即生效",
+            );
+          });
+        });
+      }
+
+      $("session-list").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-select-session]");
+        if (!btn) return;
+        const sid = btn.getAttribute("data-select-session");
+        if (sid && sid !== state.selectedSessionId) {
+          state.selectedSessionId = sid;
+          syncDraftToSession(currentSession());
+          render();
+        }
+      });
+
+      $("btn-refresh").addEventListener("click", () => loadState(true));
+      loadState(false);
+    </script>
+  </body>
+</html>
