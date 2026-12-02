@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "id": "aaabhhh.context-summary-persist",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "name": "上下文状态摘要持久化",
   "description": "自动落盘保存 Maisaka 的【上下文状态摘要-内部参考】，并在 MaiBot 重启后按需自动恢复，避免重启导致未完事项与对话约定丢失。全部功能均支持 WebUI 独立开关。",
   "author": {
@@ -27,6 +27,7 @@
   "dependencies": [],
   "capabilities": [
     "chat.get_all_streams",
+    "custom_pages",
     "send.text"
   ],
   "i18n": {

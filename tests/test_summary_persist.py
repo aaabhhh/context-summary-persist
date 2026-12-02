@@ -93,10 +93,14 @@ async def _run_all_tests() -> None:
     store_mod, plugin_mod = _load_plugin_modules()
     plugin_root = Path(__file__).resolve().parents[1]
 
-    # 校验 webui.json 结构与 entry 文件存在
+    # 校验 _manifest.json 与 webui.json 结构、能力对齐及 entry 文件存在
+    manifest = json.loads((plugin_root / "_manifest.json").read_text(encoding="utf-8"))
     webui_decl = json.loads((plugin_root / "webui.json").read_text(encoding="utf-8"))
+    assert manifest["manifest_version"] == 2
     assert webui_decl["schema_version"] == 2
     assert "custom_pages" in webui_decl["required_capabilities"]
+    for cap in webui_decl["required_capabilities"]:
+        assert cap in manifest["capabilities"]
     assert (plugin_root / webui_decl["pages"][0]["entry"]).is_file()
 
     with tempfile.TemporaryDirectory() as td:
